@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aarushi’s planner</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--frame:#d6ecfc;--bg:#eaf6ff;--card:#ffffff;--ink:#12304f;--mute:#4a6685;--line:#b9d8f2;--iris:#2b6cb0;--mark:#cfe6fb;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:var(--frame);color:var(--ink);font:500 15px/1.5 Montserrat,system-ui,sans-serif}
+.page{max-width:1080px;margin:auto;background:var(--bg);padding:26px 40px 30px;position:relative;overflow:hidden;isolation:isolate}
+.page::before,.page::after{content:"";position:absolute;border-radius:50%;background:var(--mark);z-index:-1}
+.page::before{width:170px;height:170px;right:-50px;top:110px}
+.page::after{width:110px;height:110px;left:42%;top:-55px}
+h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.02em}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:6px 12px}
+nav{display:flex;flex-wrap:wrap;align-items:center;margin-bottom:34px}
+nav h2{font-size:18px;margin-right:auto}
+nav button{border-right:1px solid var(--line)}
+nav button:last-child{border:0}
+button[aria-current=true]{color:var(--iris);font-weight:800}
+h1{font-size:clamp(34px,6vw,64px);line-height:1.05}
+h1 span{display:block;color:var(--iris)}
+.sub{color:var(--mute);margin:10px 0 22px}
+.hero{display:grid;grid-template-columns:1.4fr 1fr;gap:30px;align-items:end}
+.go{background:var(--iris);color:var(--bg);font-weight:700;border-radius:99px;padding:12px 28px}
+.stats{display:flex;background:var(--mark);margin-top:28px;padding:16px 0}
+.stats div{flex:1;padding:0 18px;border-right:1px solid var(--line);font-size:12px}
+.stats div:last-child{border:0}
+.stats b{display:block;font-size:30px}
+.arch{justify-self:center;width:min(100%,270px);height:330px;border-radius:999px 999px 0 0;background:var(--iris);color:var(--bg);display:grid;place-content:center;text-align:center;outline:1px solid var(--iris);outline-offset:14px}
+.arch b{font-size:96px;line-height:1;font-weight:800}
+.spark{position:relative}
+.spark::after{content:"✳ ⠿⠿⠿";position:absolute;margin-left:12px;font-size:20px;color:var(--iris);white-space:nowrap}
+.subs,form{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.subs button{border:1px solid var(--iris);border-radius:99px}
+.subs button[aria-current=true]{background:var(--iris);color:var(--bg)}
+input,textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+form .t{flex:1 1 220px}
+h3{font-size:19px;margin:30px 0 10px}
+ul{list-style:none;margin:0;padding:0;background:var(--card)}
+li{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+li:last-child{border:0}
+li input{width:18px;height:18px;accent-color:var(--iris);flex:none}
+.txt{flex:1;min-width:0;overflow-wrap:anywhere}
+.done .txt span{text-decoration:line-through;color:var(--mute)}
+small{display:block;color:var(--mute)}
+.late small{color:#1a4fd0;font-weight:700}
+textarea{width:100%;min-height:110px}
+.empty{color:var(--mute);padding:14px}
+#toast{position:fixed;right:16px;bottom:16px;background:var(--iris);color:var(--bg);padding:14px 18px;border-radius:12px;max-width:300px;cursor:pointer}
+.tools{display:flex;flex-wrap:wrap;margin-top:34px;font-size:12px;color:var(--mute)}
+:focus-visible{outline:2px solid var(--iris)}
+@media(max-width:700px){body{padding:8px}.page{padding:18px}nav h2{width:100%}.hero{grid-template-columns:1fr}.arch{height:240px;margin-top:14px}.spark::after{display:none}}
+</style>
+</head>
+<body>
+<div class="page">
+<nav>
+  <h2>Aarushi’s planner</h2>
+  <div id="tabs" style="display:contents"></div>
+</nav>
+<main id="main"></main>
+  <div class="tools">
+    <button id="notify">Turn on notifications</button>
+    <button id="export">Download backup</button>
+    <button id="import">Restore backup</button>
+    <input type="file" id="file" accept=".json" hidden>
+  </div>
+</div>
+<div id="toast" hidden></div>
+<script>
+const EXAM = new Date(2027,2,12), KEY = 'aarushi-planner';
+const TABS = {today:'Today',study:'Study',sat:'SAT plan',deca:'DECA',misc:'Miscellaneous'};
+const DECA = {state:'State Office App',comp:'Competition Prep',dat:'DAT',content:'Content Creator',foot:'Foothill DECA'};
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+function seed(){
+  const weeks = [
+    ['Week of Dec 30','2027-01-03',['Take a full Bluebook practice test as a baseline','Make a mistake log and sort misses by skill','Pick your 3 weakest skills']],
+    ['Week of Jan 4','2027-01-10',['Math: linear equations and systems','Reading and Writing: punctuation and boundaries','20 vocab-in-context questions']],
+    ['Week of Jan 11','2027-01-17',['Math: quadratics and functions','Reading and Writing: transitions','One timed module of each section']],
+    ['Week of Jan 18','2027-01-24',['Math: ratios, percents and data','Reading and Writing: main idea and evidence','Redo every miss in your log']],
+    ['Week of Jan 25','2027-01-31',['Full Bluebook practice test','Review every miss','Update your 3 weakest skills']],
+    ['Week of Feb 1','2027-02-07',['Math: geometry and trigonometry','Reading and Writing: inferences','Practice Desmos shortcuts']],
+    ['Week of Feb 8','2027-02-14',['Drill weakest skill #1','Drill weakest skill #2','One timed module of each section']],
+    ['Week of Feb 15','2027-02-21',['Full Bluebook practice test','Review every miss','Drill weakest skill #3']],
+    ['Week of Feb 22','2027-02-28',['Mixed hard questions in both sections','Redo your mistake log','Practice pacing on timed modules']],
+    ['Week of Mar 1','2027-03-07',['Last full practice test','Review misses and grammar rules','Check registration, ID and device']],
+    ['Exam week','2027-03-11',['Light review only','Charge device and update Bluebook','Pack your bag and sleep early']]
+  ];
+  return {tasks:weeks.flatMap(([sec,d,l])=>l.map(t=>({id:uid(),p:'sat',sec,t,d:d+'T20:00',done:false}))),notes:{}};
+}
+
+let S, canSave = true;
+try{ S = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('hannah-planner')) || seed(); }
+catch(e){ S = seed(); canSave = false; }
+const save = () => { if(canSave) try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Couldn’t save. Download a backup.')} };
+
+let tab = 'today', deca = 'state';
+const $ = id => document.getElementById(id);
+function el(tag,props={},...kids){ const e=Object.assign(document.createElement(tag),props); e.append(...kids); return e; }
+const page = () => tab==='deca' ? 'deca:'+deca : tab;
+const label = p => p.startsWith('deca:') ? DECA[p.slice(5)] : TABS[p];
+const fmt = d => new Date(d).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+
+function row(x){
+  const late = !x.done && x.d && new Date(x.d) < new Date();
+  const box = el('input',{type:'checkbox',checked:x.done,ariaLabel:'Done: '+x.t,onchange(){x.done=box.checked;save();render()}});
+  const name = el('span',{textContent:x.t,contentEditable:'true',onblur(){x.t=name.textContent.trim()||x.t;save()},
+    onkeydown(e){if(e.key==='Enter'){e.preventDefault();name.blur()}}});
+  const info = [tab==='today'?label(x.p):'', x.d?(late?'Overdue, ':'Due ')+fmt(x.d):''].filter(Boolean).join(', ');
+  const del = el('button',{textContent:'✕',ariaLabel:'Delete '+x.t,onclick(){S.tasks=S.tasks.filter(y=>y!==x);save();render()}});
+  return el('li',{className:(x.done?'done':'')+(late?' late':'')},box,el('div',{className:'txt'},name,el('small',{textContent:info})),del);
+}
+const list = (items,empty) => el('ul',{},...(items.length?items.map(row):[el('li',{className:'empty',textContent:empty})]));
+const byDate = (a,b) => (a.d||'9').localeCompare(b.d||'9');
+
+function render(){
+  $('tabs').replaceChildren(...Object.entries(TABS).map(([k,v])=>el('button',{textContent:v,ariaCurrent:String(k===tab),onclick(){tab=k;render()}})));
+  const m = $('main'); m.replaceChildren();
+  const days = Math.ceil((EXAM - new Date().setHours(0,0,0,0))/864e5);
+  const count = days>0 ? days+' days until your SAT on March 12' : days===0 ? 'Your SAT is today. You’ve got this.' : 'SAT complete';
+  if(tab==='today'){
+    const open = S.tasks.filter(x=>!x.done).length;
+    const stat = (n,t) => el('div',{},el('b',{textContent:n}),t);
+    m.append(el('div',{className:'hero'},
+      el('div',{},el('h1',{},el('span',{className:'spark',textContent:'Aarushi’s'}),'Planner'),
+        el('p',{className:'sub',textContent:'Study, SAT and DECA, all in one place.'}),
+        el('button',{className:'go',textContent:'Add a task',onclick(){tab='study';render();document.querySelector('form .t').focus()}}),
+        el('div',{className:'stats'},stat(open,'Tasks to do'),stat(S.tasks.length-open,'Tasks done'),stat(Object.keys(DECA).length,'DECA areas'))),
+      el('div',{className:'arch'},el('b',{textContent:Math.max(days,0)}),el('span',{textContent:count.includes('until')?'days until the SAT':count}))));
+  } else {
+    m.append(el('h1',{textContent:tab==='deca'?'DECA':TABS[tab]}));
+    m.append(el('p',{className:'sub',textContent: tab==='sat' ? count : 'Add a task, set a reminder, check it off.'}));
+  }
+  if(tab==='deca') m.append(el('div',{className:'subs'},...Object.entries(DECA).map(([k,v])=>el('button',{textContent:v,ariaCurrent:String(k===deca),onclick(){deca=k;render()}}))));
+
+  if(tab==='today'){
+    const end = new Date(); end.setDate(end.getDate()+7);
+    const open = S.tasks.filter(x=>!x.done && x.d).sort(byDate);
+    m.append(el('h3',{textContent:'Overdue and next 7 days'}), list(open.filter(x=>new Date(x.d)<=end),'Nothing due this week. Add a task in any tab.'));
+    return;
+  }
+  const p = page();
+  const t = el('input',{className:'t',placeholder:'New task',required:true,ariaLabel:'New task'});
+  const d = el('input',{type:'datetime-local',ariaLabel:'Reminder date and time'});
+  m.append(el('form',{onsubmit(e){e.preventDefault();S.tasks.push({id:uid(),p,t:t.value.trim(),d:d.value,done:false,sec:tab==='sat'?'Added by you':''});save();render()}},t,d,el('button',{className:'go',textContent:'Add task'})));
+  const mine = S.tasks.filter(x=>x.p===p);
+  if(mine.length){ const n=mine.filter(x=>x.done).length; m.append(el('progress',{value:n,max:mine.length,style:'width:100%;accent-color:var(--iris)'}),el('small',{textContent:n+' of '+mine.length+' done'})); }
+  if(tab==='sat') [...new Set(mine.map(x=>x.sec))].forEach(s=>m.append(el('h3',{textContent:s}),list(mine.filter(x=>x.sec===s),'')));
+  else m.append(el('h3',{textContent:'To do'}),list(mine.sort((a,b)=>a.done-b.done||byDate(a,b)),'No tasks yet. Add your first one above.'));
+  const notes = el('textarea',{value:S.notes[p]||'',placeholder:'Links, ideas, meeting notes',oninput(){S.notes[p]=notes.value;save()}});
+  m.append(el('h3',{textContent:'Notes'}),notes);
+}
+
+function toast(msg){ const b=$('toast'); b.textContent=msg+' (click to close)'; b.hidden=false; b.onclick=()=>b.hidden=true; }
+function remind(){
+  const now = Date.now();
+  const due = S.tasks.filter(x=>!x.done && x.d && x.reminded!==x.d && new Date(x.d)<=now);
+  if(!due.length) return;
+  due.forEach(x=>x.reminded=x.d); save();
+  const msg = due.length===1 ? 'Reminder: '+due[0].t : due.length+' tasks are due';
+  toast(msg);
+  try{ if(Notification.permission==='granted') new Notification(msg) }catch(e){}
+}
+$('notify').onclick = async()=>{ try{ toast(await Notification.requestPermission()==='granted'?'Notifications are on':'Notifications are blocked in this browser') }catch(e){toast('This browser doesn’t support notifications')} };
+$('export').onclick = ()=>el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),download:'planner-backup.json'}).click();
+$('import').onclick = ()=>$('file').click();
+$('file').onchange = async e=>{ try{ const n=JSON.parse(await e.target.files[0].text()); if(!Array.isArray(n.tasks)||!n.notes) throw 0; S=n;canSave=true;save();render();toast('Backup restored') }catch(x){toast('That file isn’t a planner backup')} };
+
+render(); remind(); setInterval(remind,30000);
+</script>
+</body>
+</html>
